@@ -238,7 +238,8 @@
   var realFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     var url = String(input);
-    var path = url.split("?")[0];
+    var path;
+    try { path = new URL(url, location.href).pathname; } catch (e) { path = url.split("?")[0]; }
     if (path.indexOf("/api/") !== 0) { return realFetch(input, init); }
     var body = {};
     try { body = JSON.parse((init && init.body) || "{}"); } catch (e) {}
