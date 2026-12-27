@@ -170,7 +170,7 @@
       <span class="sub">بالصوت، ملف واحد</span>
       <span class="count" id="count-video">0</span>
     </div>
-    <div class="items" id="video"><div class="empty">لسه مفيش جودات. الصق رابط وابدأ الفحص.</div></div>
+    <div class="items" id="video"></div>
   </section>
 
   <section class="glass">
@@ -179,7 +179,7 @@
       <span class="sub">بدون فيديو</span>
       <span class="count" id="count-audio">0</span>
     </div>
-    <div class="items" id="audio"><div class="empty">لسه مفيش جودات. الصق رابط وابدأ الفحص.</div></div>
+    <div class="items" id="audio"></div>
   </section>
 
   <section class="glass">
@@ -199,282 +199,58 @@
   </section>
 </div>
 
-
-<script>
-/* ---- preview only: answer /api/* without a backend ---- */
-(function () {
-  var video = [
-    {id: "v1080", label: "1080p", meta: "MP4 · H.264 + AAC · 80.5 م.بايت", state: "idle", percent: 0},
-    {id: "v720",  label: "720p",  meta: "MP4 · H.264 + AAC · 28.5 م.بايت", state: "idle", percent: 0},
-    {id: "v480",  label: "480p",  meta: "MP4 · H.264 + AAC · 14.1 م.بايت", state: "idle", percent: 0},
-    {id: "v360",  label: "360p",  meta: "MP4 · H.264 + AAC · 8.2 م.بايت",  state: "idle", percent: 0}
-  ];
-  var audio = [
-    {id: "a160", label: "160 kbps", meta: "M4A · AAC · 4.6 م.بايت", state: "idle", percent: 0},
-    {id: "a129", label: "129 kbps", meta: "M4A · AAC · 3.8 م.بايت", state: "idle", percent: 0},
-    {id: "a96",  label: "96 kbps",  meta: "M4A · AAC · 2.8 م.بايت", state: "idle", percent: 0},
-    {id: "a48",  label: "48 kbps",  meta: "M4A · AAC · 1.4 م.بايت", state: "idle", percent: 0}
-  ];
-  var state = {
-    version: 1, busy: false, progress: 0, active: null,
-    status: "العنوان: Rick Astley - Never Gonna Give You Up (Official Video)",
-    url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-    video: video, audio: audio,
-    cookie_count: 0, cookie_status: "مفيش كوكيز"
-  };
-  function bump(changes) {
-    for (var k in changes) { state[k] = changes[k]; }
-    state.version += 1;
-  }
-  function find(id) {
-    var all = video.concat(audio);
-    for (var i = 0; i < all.length; i++) { if (all[i].id === id) { return all[i]; } }
-    return null;
-  }
-  function reply(payload) {
-    return Promise.resolve(new Response(JSON.stringify(payload),
-      {status: 200, headers: {"Content-Type": "application/json"}}));
-  }
-  var realFetch = window.fetch.bind(window);
-  window.fetch = function (input, init) {
-    var url = String(input);
-    var path;
-    try { path = new URL(url, location.href).pathname; } catch (e) { path = url.split("?")[0]; }
-    if (path.indexOf("/api/") !== 0) { return realFetch(input, init); }
-    var body = {};
-    try { body = JSON.parse((init && init.body) || "{}"); } catch (e) {}
-    if (path === "/api/wait" || path === "/api/state") { return reply(state); }
-    if (path === "/api/scan") {
-      if (!/^https?:///.test(body.url || "")) {
-        bump({status: "رابط غير صحيح"}); return reply({accepted: false});
-      }
-      bump({busy: true, status: "بيفحص الجودات...", progress: 0, active: null,
-            video: [], audio: [], url: body.url});
-      setTimeout(function () {
-        video.forEach(function (r) { r.state = "idle"; r.percent = 0; });
-        audio.forEach(function (r) { r.state = "idle"; r.percent = 0; });
-        bump({busy: false, video: video, audio: audio, status: "اتعرف على 8 جودات. اختار من القايمتين."});
-      }, 1100);
-      return reply({accepted: true});
-    }
-    if (path === "/api/download") {
-      var row = find(body.id);
-      if (!row) { return reply({accepted: false}); }
-      if (row.state === "active") { return reply({accepted: false}); }
-      row.state = "active"; row.percent = 1;
-      bump({busy: true, active: row.id, progress: 1, status: "بيتحمل: " + row.label});
-      var timer = setInterval(function () {
-        row.percent = Math.min(100, row.percent + 4);
-        bump({progress: row.percent});
-        if (row.percent >= 100) {
-          clearInterval(timer);
-          row.state = "done";
-          bump({busy: false, active: null,
-                status: "تم التحميل في: Downloads/HowWhyDownloader"});
-        }
-      }, 240);
-      return reply({accepted: true});
-    }
-    if (path === "/api/cookies") {
-      var lines = String(body.text || "").split("
-").filter(function (l) {
-        return l.trim() && l.trim().charAt(0) !== "#" && l.split("	").length >= 6;
-      }).length;
-      if (lines > 0) {
-        bump({cookie_count: lines, cookie_status: "كوكيز محفوظة: " + lines, status: "الكوكيز اتسجلت، جرب تاني"});
-        return reply({saved: true});
-      }
-      bump({status: "مفيش كوكيز صالحة في النص"});
-      return reply({saved: false});
-    }
-    if (path === "/api/cookies/clear") {
-      bump({cookie_count: 0, cookie_status: "مفيش كوكيز", status: "الكوكيز اتمسحت"});
-      return reply({cleared: true});
-    }
-    return reply({});
-  };
-})();
-</script>
 <script>
 (function () {
-  var seen = 0, warnedAt = 0, offline = false, retry = null;
-  var state = { version: 0, status: '', busy: false, url: '', active: null,
-                video: [], audio: [], progress: 0, cookie_status: '', cookie_count: 0 };
-  var $ = function (id) { return document.getElementById(id); };
-
-  function post(path, payload) {
-    return fetch(path, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload || {})
-    }).then(function (r) { return r.json(); }).catch(function (e) {
-      reportError('post ' + path + ' failed: ' + e);
-      return {};
-    });
+  function rows(list) {
+    return list.map(function (row) {
+      return '<div class="item" data-id="' + row[0] + '">' +
+             '<div class="text"><div class="title">' + row[1] + '</div>' +
+             '<div class="meta">' + row[2] + '</div></div>' +
+             '<button class="go hot">تحميل</button></div>';
+    }).join('');
   }
-
-  function reportError(message) {
-    try {
-      navigator.sendBeacon && navigator.sendBeacon('/api/js-error',
-        new Blob([JSON.stringify({message: String(message), source: location.href, line: 0, stack: ''})],
-          {type: 'application/json'}));
-    } catch (e) { /* nothing else to do */ }
-  }
-
-  window.onerror = function (message, source, line, column, error) {
-    reportError(message + ' @' + line + ':' + column + ' ' + (error && error.stack || ''));
-  };
-  window.onunhandledrejection = function (event) {
-    reportError('unhandled rejection: ' + (event.reason && event.reason.stack || event.reason));
-  };
-
-  function guardBack() {
-    if (!state.busy || Date.now() - warnedAt < 5000) { return; }
-    warnedAt = Date.now();
-    history.pushState({guard: 1}, '');
-    setStatus('التحميل لسه شغال. اضغط رجوع تاني لو عايز تقفل التطبيق.', true);
-  }
-  window.addEventListener('popstate', guardBack);
-
-  function setStatus(text, bad) {
-    var node = $('status');
-    node.textContent = text || '';
-    node.classList.toggle('bad', !!bad);
-  }
-
-  function rowNode(row) {
-    var item = document.createElement('div');
-    item.className = 'item';
-    item.setAttribute('data-id', row.id);
-    var text = document.createElement('div');
-    text.className = 'text';
-    var title = document.createElement('div');
-    title.className = 'title';
-    var meta = document.createElement('div');
-    meta.className = 'meta';
-    text.appendChild(title);
-    text.appendChild(meta);
-    var go = document.createElement('button');
-    go.className = 'go';
-    go.addEventListener('click', function () { post('/api/download', {id: row.id}); });
-    item.appendChild(text);
-    item.appendChild(go);
-    return item;
-  }
-
-  function paintRow(item, row) {
-    item.className = 'item ' + (row.state || 'idle');
-    var title = item.querySelector('.title');
-    var meta = item.querySelector('.meta');
-    var go = item.querySelector('.go');
-    if (title.textContent !== row.label) { title.textContent = row.label; }
-    if (meta.textContent !== (row.meta || '')) { meta.textContent = row.meta || ''; }
-    go.className = 'go';
-    go.disabled = false;
-    if (row.state === 'active') {
-      go.className = 'go hot';
-      go.textContent = Math.round(row.percent || 0) + '%';
-      go.disabled = true;
-    } else if (row.state === 'done') {
-      go.className = 'go ok';
-      go.textContent = 'تم';
-    } else if (row.state === 'failed') {
-      go.className = 'go bad';
-      go.textContent = 'تاني';
-    } else {
-      go.className = 'go hot';
-      go.textContent = 'تحميل';
-    }
-  }
-
-  function renderList(box, list, counter) {
-    var existing = {};
-    for (var i = 0; i < box.children.length; i++) {
-      var child = box.children[i];
-      var id = child.getAttribute && child.getAttribute('data-id');
-      if (id) { existing[id] = child; }
-    }
-    if (!list.length) {
-      if (!box.querySelector('.empty')) {
-        box.textContent = '';
-        var empty = document.createElement('div');
-        empty.className = 'empty';
-        empty.textContent = 'لسه مفيش جودات. الصق رابط وابدأ الفحص.';
-        box.appendChild(empty);
-      }
-      counter.textContent = '0';
-      return;
-    }
-    var holder = document.createDocumentFragment();
-    list.forEach(function (row) {
-      var item = existing[row.id] || rowNode(row);
-      paintRow(item, row);
-      holder.appendChild(item);
-    });
-    box.textContent = '';
-    box.appendChild(holder);
-    counter.textContent = String(list.length);
-  }
-
-  function render(next) {
-    var wasBusy = state.busy;
-    if (typeof next.version === 'number') { state.version = next.version; }
-    state.status = next.status || '';
-    state.busy = !!next.busy;
-    state.url = next.url || '';
-    state.active = next.active || null;
-    state.progress = next.progress || 0;
-    state.cookie_status = next.cookie_status || '';
-    state.cookie_count = next.cookie_count || 0;
-    if (state.busy && !wasBusy) { history.pushState({guard: 1}, ''); }
-    setStatus(state.status, !!next.status_bad);
-    $('bar').style.width = Math.max(0, Math.min(100, state.progress)) + '%';
-    $('cookie-status').textContent = state.cookie_status;
-    $('scan').disabled = state.busy;
-    if (state.url && document.activeElement !== $('url')) { $('url').value = state.url; }
-    renderList($('video'), next.video || [], $('count-video'));
-    renderList($('audio'), next.audio || [], $('count-audio'));
-  }
-
-  function showOffline() {
-    if (offline) { return; }
-    offline = true;
-    $('offline').classList.remove('hidden');
-  }
-
-  function hideOffline() {
-    if (!offline) { return; }
-    offline = false;
-    $('offline').classList.add('hidden');
-  }
-
-  function pull() {
-    fetch('/api/wait?since=' + seen + '&timeout=20', {cache: 'no-store', credentials: 'same-origin'})
-      .then(function (r) {
-        if (!r.ok) { throw new Error('status ' + r.status); }
-        return r.json();
-      })
-      .then(function (next) {
-        hideOffline();
-        render(next);
-        retry = setTimeout(pull, 60);
-      })
-      .catch(function () {
-        showOffline();
-        retry = setTimeout(pull, 1000);
+  var video = [["v1080", "1080p", "MP4 · H.264 + AAC · 80.5 م.بايت"], ["v720", "720p", "MP4 · H.264 + AAC · 28.5 م.بايت"], ["v480", "480p", "MP4 · H.264 + AAC · 14.1 م.بايت"], ["v360", "360p", "MP4 · H.264 + AAC · 8.2 م.بايت"]];
+  var audio = [["a160", "160 kbps", "M4A · AAC · 4.6 م.بايت"], ["a129", "129 kbps", "M4A · AAC · 3.8 م.بايت"], ["a96", "96 kbps", "M4A · AAC · 2.8 م.بايت"], ["a48", "48 kbps", "M4A · AAC · 1.4 م.بايت"]];
+  var videoBox = document.getElementById('video');
+  var audioBox = document.getElementById('audio');
+  videoBox.innerHTML = rows(video);
+  audioBox.innerHTML = rows(audio);
+  document.getElementById('count-video').textContent = String(video.length);
+  document.getElementById('count-audio').textContent = String(audio.length);
+  document.getElementById('url').value = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+  document.getElementById('status').textContent = 'اتعرف على 8 جودات. اختار من القايمتين.';
+  var bar = document.getElementById('bar');
+  var status = document.getElementById('status');
+  function wire(box) {
+    Array.prototype.forEach.call(box.querySelectorAll('.item'), function (item) {
+      var go = item.querySelector('.go');
+      go.addEventListener('click', function () {
+        if (go.disabled) { return; }
+        var title = item.querySelector('.title').textContent;
+        var percent = 1;
+        item.classList.add('active');
+        go.className = 'go hot';
+        go.disabled = true;
+        go.textContent = '1%';
+        status.textContent = 'بيتحمل: ' + title;
+        var timer = setInterval(function () {
+          percent = Math.min(100, percent + 4);
+          go.textContent = Math.round(percent) + '%';
+          bar.style.width = percent + '%';
+          if (percent >= 100) {
+            clearInterval(timer);
+            item.classList.remove('active');
+            item.classList.add('done');
+            go.className = 'go ok';
+            go.textContent = 'تم';
+            status.textContent = 'تم التحميل في: Downloads/HowWhyDownloader';
+          }
+        }, 240);
       });
+    });
   }
-
-  $('scan').addEventListener('click', function () { post('/api/scan', {url: $('url').value}); });
-  $('cookie-toggle').addEventListener('click', function () { $('cookie-panel').classList.toggle('hidden'); });
-  $('cookie-save').addEventListener('click', function () { post('/api/cookies', {text: $('cookie-text').value}); });
-  $('cookie-clear').addEventListener('click', function () {
-    $('cookie-text').value = '';
-    post('/api/cookies/clear', {});
-  });
-
-  pull();
+  wire(videoBox);
+  wire(audioBox);
 })();
 </script>
 </body>
